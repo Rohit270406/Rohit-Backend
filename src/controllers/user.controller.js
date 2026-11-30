@@ -35,5 +35,45 @@ const registerUser = async (req, res) => {
         res.status(500).json({ error: "Server is in problem!" });
     }
 };
+const loginUser=async(req,res)=>{
+    try{
+const {email,username,password}=req.body;
+if((!email?.trim() && !username?.trim())|| !password?.trim()){
+    return res.status(400).json({error:"Email or username and password are required"});
+}
+    
+const user=await User.findOne({
+$or: [{username},{email}]
+});
+if(!user){
+    return res.status(404).json({error:"User does not exist"});
+}
+const isPasswordValid = await user.isPasswordCorrect(password);
+if(!isPasswordValid){
+    return res.status(401).json({error:"Invalid user credentials"});
+}
+const accessToken=user.generateAccessToken();
+const refreshToken=user.generateRefreshToken();
+user.refreshToken=refreshToken;
+ await user.save({ validateBeforeSave: false });
+ const loggedInUser = await User.findById(user._id).select("-password -refreshToken");
+ const options = {
+    httpOnly: true,
+    secure: true
+};
+return res
+    .status(200)
+    .cookie("accessToken", accessToken, options)
+    .cookie("refreshToken", refreshToken, options)
+    .json({
+        message: "User logged in successfully",
+        user: loggedInUser,
+        accessToken,
+        refreshToken
+    });
 
-export { registerUser };
+}catch (error) {
+        return res.status(500).json({ error: error.message });
+    }
+};
+export { registerUser,loginUser };

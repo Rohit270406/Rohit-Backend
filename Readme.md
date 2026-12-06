@@ -3,7 +3,7 @@
 A production-ready, modular **E-Commerce RESTful Backend API** built using **Node.js, Express.js, and MongoDB**. It provides secure dual-token JWT authentication, Role-Based Access Control (RBAC), dynamic product catalog querying, persistent shopping carts with server-side price computation, and atomic inventory-managed order processing.
 
 - **Live Base URL:** [https://ecommerce-backend27.onrender.com](https://ecommerce-backend27.onrender.com)
-- **Health Check:** [https://ecommerce-backend27.onrender.com](https://ecommerce-backend27.onrender.com)
+- **Live Products Endpoint:** https://ecommerce-backend27.onrender.com/api/v1/products
 - **GitHub Repository:** [https://github.com/Rohit270406/Rohit-Backend](https://github.com/Rohit270406/Rohit-Backend)
 
 ---
@@ -233,7 +233,6 @@ The API implements Role-Based Access Control (RBAC) to protect sensitive operati
 The backend is deployed on Render, with MongoDB Atlas as its database provider.
 
 - **Live API:** [https://ecommerce-backend27.onrender.com](https://ecommerce-backend27.onrender.com)
-- **Health Check:** [https://ecommerce-backend27.onrender.com](https://ecommerce-backend27.onrender.com)
 - **Source Code:** [https://github.com/Rohit270406/Rohit-Backend](https://github.com/Rohit270406/Rohit-Backend)
 
 ---

@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { User } from "../models/user.model.js";
+
 export const verifyJWT = async (req, res, next) => {
   try {
     const token =
@@ -25,4 +26,13 @@ export const verifyJWT = async (req, res, next) => {
       .status(401)
       .json({ error: error?.message || "Invalid access token" });
   }
+};
+
+export const isAdmin = (req, res, next) => {
+  if (req.user?.role !== "admin") {
+    return res.status(403).json({
+      error: "Access denied. Only admins can perform this action.",
+    });
+  }
+  next();
 };

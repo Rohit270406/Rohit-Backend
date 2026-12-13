@@ -1,11 +1,11 @@
 {
   "name": "rohit-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "E-Commerce RESTful Backend API built with Node.js, Express, and MongoDB",
   "license": "ISC",
   "author": "Rohit Roy",
   "type": "module",
-  "main": "index.js",
+  "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js"

@@ -1,6 +1,6 @@
 # 🛒 E-Commerce RESTful Backend API
 
-A production-ready, modular **E-Commerce RESTful Backend API** built using **Node.js, Express.js, and MongoDB**. It provides secure dual-token JWT authentication, Role-Based Access Control (RBAC), dynamic product catalog querying, persistent shopping carts with server-side price computation, and atomic inventory-managed order processing.
+A modular **E-Commerce RESTful Backend API** built using **Node.js, Express.js, and MongoDB**. It provides JWT authentication with HTTP-only cookies, database-verified Role-Based Access Control (RBAC), dynamic product catalog querying, persistent shopping carts with server-side price computation, and **ACID transaction-backed atomic inventory management**.
 
 - **Live Base URL:** [https://ecommerce-backend27.onrender.com](https://ecommerce-backend27.onrender.com)
 - **Live Products Endpoint:** https://ecommerce-backend27.onrender.com/api/v1/products
@@ -10,37 +10,28 @@ A production-ready, modular **E-Commerce RESTful Backend API** built using **Nod
 
 ## 🚀 Key Features
 
-### 1. Authentication & Authorization (RBAC)
-- User registration and login with `bcrypt` password hashing using Mongoose `pre("save")` hooks.
-- Dual-token JWT authentication using Access Tokens and Refresh Tokens.
-- Secure token delivery through HTTP-only cookies.
-- Authorization header fallback using `Bearer` tokens.
-- Protected routes using `verifyJWT` middleware.
-- Admin-only access using `isAdmin` middleware.
-- Role-based permissions for regular users and administrators.
+### 1. Authentication & Role-Based Access Control (RBAC)
+- User registration and login with `bcrypt` password hashing via Mongoose `pre("save")` hooks.
+- JWT authentication delivered through HTTP-only cookies with `Authorization: Bearer <token>` header fallback.
+- Protected routes guarded by `verifyJWT` middleware.
+- Database-verified `isAdmin` middleware (checks live user role in MongoDB rather than trusting token claims blindly).
 
 ### 2. Product Catalog & Query Engine
-- Complete CRUD operations for product management.
-- Bulk product creation for administrators.
-- Case-insensitive keyword search using MongoDB `$regex`.
-- Category-based filtering.
-- Minimum and maximum price filtering using `$gte` and `$lte`.
-- Pagination using `page` and `limit` query parameters.
+- Complete CRUD operations for product management (Admin-restricted writes, public reads).
+- Case-insensitive keyword search using MongoDB `$regex` (`search` query parameter).
+- Category-based filtering and price range filtering (`minPrice` / `maxPrice` using `$gte` and `$lte`).
+- Offset-based pagination using `page` and `limit` query parameters.
 
 ### 3. Persistent Shopping Cart
-- User-specific persistent shopping carts.
-- Add products and update item quantities.
-- Remove individual products or clear the entire cart.
-- Server-side bill calculation using authoritative database prices.
-- Protection against client-side price manipulation.
+- User-specific persistent shopping carts stored in MongoDB.
+- Add products, update item quantities, and remove individual items.
+- Server-side cart total calculation using authoritative database prices to prevent client-side price tampering.
 
-### 4. Order Processing & Inventory Management
-- Place orders directly from the shopping cart.
-- Pre-order stock validation to prevent overselling.
-- Atomic inventory deduction using MongoDB's `$inc` operator.
-- Automatic cart reset after successful order placement.
-- Order history tracking for authenticated users.
-- Order status management by administrators.
+### 4. Atomic Order Processing & Inventory Management
+- Checkout directly from the authenticated user's cart with item name and price snapshotting.
+- **Zero-Oversell Concurrency Control:** Uses MongoDB multi-document ACID transactions (`mongoose.startSession()`) combined with atomic conditional updates (`stock: { $gte: quantity }` + `$inc`) so simultaneous orders cannot drive stock negative.
+- Automatic cart reset upon successful order commit and full rollback on failure.
+- Personal order history for users and global order tracking + status lifecycle management for admins.
 
 ---
 
@@ -48,15 +39,13 @@ A production-ready, modular **E-Commerce RESTful Backend API** built using **Nod
 
 | Category | Technologies |
 | :--- | :--- |
-| **Runtime** | Node.js |
-| **Backend Framework** | Express.js |
+| **Runtime** | Node.js (ES Modules) |
+| **Framework** | Express.js |
 | **Database** | MongoDB Atlas |
-| **ODM** | Mongoose |
-| **Authentication** | JSON Web Token (JWT) |
-| **Password Security** | bcrypt |
-| **Middleware** | cookie-parser, cors |
+| **ODM** | Mongoose (with ACID Sessions/Transactions) |
+| **Authentication** | JSON Web Token (JWT), bcrypt, cookie-parser |
+| **Security & Middleware** | CORS (Origin allowlist + credentials), 16kb JSON payload cap |
 | **Deployment** | Render |
-| **Database Hosting** | MongoDB Atlas |
 
 ---
 
@@ -67,44 +56,46 @@ Rohit-Backend/
 │
 ├── src/
 │   ├── controllers/
-│   │   ├── user.controller.js      # User auth & profile logic
-│   │   ├── product.controller.js   # Product CRUD & query engine
-│   │   ├── cart.controller.js      # Shopping cart operations
-│   │   └── order.controller.js     # Order placement & stock deduction
+│   │   ├── user.controller.js      # User registration, login & logout logic
+│   │   ├── product.controller.js   # Product CRUD, search, filter & pagination
+│   │   ├── cart.controller.js      # Persistent cart operations & server-side totals
+│   │   └── order.controller.js     # Transactional order placement & status updates
 │   │
 │   ├── db/
-│   │   └── index.js                # MongoDB connection setup
+│   │   └── index.js                # MongoDB Atlas connection setup
 │   │
 │   ├── middlewares/
-│   │   └── auth.middleware.js      # JWT verification & Admin authorization
+│   │   └── auth.middleware.js      # JWT verification & DB-backed Admin check
 │   │
 │   ├── models/
-│   │   ├── user.model.js           # User schema & password hooks
-│   │   ├── product.model.js        # Product schema
-│   │   ├── cart.model.js           # Cart schema
-│   │   └── order.model.js          # Order schema
+│   │   ├── user.model.js           # User schema, password hooks & JWT methods
+│   │   ├── product.model.js        # Product schema & stock tracking
+│   │   ├── cart.model.js           # User cart schema
+│   │   └── order.model.js          # Order schema with snapshotted line items
 │   │
 │   ├── routes/
-│   │   └── *.routes.js             # Express route definitions
+│   │   ├── user.routes.js          # /api/v1/users routes
+│   │   ├── product.routes.js       # /api/v1/products routes
+│   │   ├── cart.routes.js          # /api/v1/cart routes
+│   │   └── order.routes.js         # /api/v1/orders routes
 │   │
-│   ├── utils/
-│   │   ├── ApiResponse.js          # Standardized API responses
-│   │   ├── ApiError.js             # Custom error handlers
-│   │   └── asyncHandler.js         # Async error wrappers
-│   │
-│   ├── app.js
-│   └── index.js
+│   ├── app.js                      # Express middleware pipeline & route mounting
+│   ├── constants.js                # Application constants (DB_NAME)
+│   └── index.js                    # Environment config & server entry point
 │
 ├── .env.sample
 ├── .gitignore
-└── package.json
+├── .prettierrc
+├── .prettierignore
+├── package.json
+└── README.md
 ```
 
 ---
 
 ## 📚 API Documentation
 
-**Base URL:** https://ecommerce-backend27.onrender.com
+**Base URL:** `https://ecommerce-backend27.onrender.com`
 
 ### 1. Health Check
 | Method | Endpoint | Access | Description |
@@ -118,36 +109,33 @@ Rohit-Backend/
 | :--- | :--- | :--- | :--- |
 | `POST` | `/register` | Public | Register a new user account. |
 | `POST` | `/login` | Public | Authenticate a user and set HTTP-only JWT cookies. |
-| `POST` | `/logout` | Protected | Clear authentication cookies and invalidate the refresh token. |
-| `POST` | `/refresh-token` | Public | Generate a new access token using a valid refresh token. |
-| `GET` | `/me` | Protected | Retrieve the currently authenticated user's profile. |
+| `POST` | `/logout` | Protected | Clear authentication cookies and invalidate session tokens. |
 
 ### 3. Products
 **Base Path:** `/api/v1/products`
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | Public | Retrieve products with filtering, searching, and pagination. |
-| `GET` | `/:id` | Public | Retrieve details of a specific product. |
+| `GET` | `/` | Public | Retrieve products with search, filtering, and pagination. |
+| `GET` | `/:id` | Public | Retrieve details of a specific product by MongoDB ID. |
 | `POST` | `/` | Admin | Create a new product. |
-| `POST` | `/bulk` | Admin | Insert multiple products in a single request. |
 | `PATCH` | `/:id` | Admin | Update product details or stock quantity. |
 | `DELETE` | `/:id` | Admin | Delete a product. |
 
-**Supported Query Parameters:**
+**Supported Query Parameters (`GET /api/v1/products`):**
 
 | Parameter | Description |
 | :--- | :--- |
-| `keyword` | Search products by keyword. |
+| `search` | Case-insensitive keyword search on product fields. |
 | `category` | Filter products by category. |
-| `minPrice` | Set the minimum price. |
-| `maxPrice` | Set the maximum price. |
-| `page` | Specify the page number. |
-| `limit` | Set the number of products per page. |
+| `minPrice` | Minimum product price (`$gte`). |
+| `maxPrice` | Maximum product price (`$lte`). |
+| `page` | Page number for pagination (default: `1`). |
+| `limit` | Number of items per page (default: `10`). |
 
 **Example Request:**
 ```http
-GET /api/v1/products?keyword=phone&category=electronics&minPrice=1000&maxPrice=50000&page=1&limit=10
+GET /api/v1/products?search=phone&category=electronics&minPrice=1000&maxPrice=50000&page=1&limit=10
 ```
 
 ### 4. Shopping Cart
@@ -155,22 +143,22 @@ GET /api/v1/products?keyword=phone&category=electronics&minPrice=1000&maxPrice=5
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | Protected | Retrieve the current user's cart with a server-calculated total. |
-| `POST` | `/` | Protected | Add a product or update its quantity. |
-| `DELETE` | `/:productId` | Protected | Remove a specific product from the cart. |
-| `DELETE` | `/` | Protected | Clear all items from the cart. |
+| `GET` | `/` | Protected | Retrieve the current user's cart with server-calculated totals. |
+| `POST` | `/` | Protected | Add a product to the cart. |
+| `PATCH` | `/item/:productId` | Protected | Update the quantity of a specific cart item. |
+| `DELETE` | `/item/:productId` | Protected | Remove a specific product from the cart. |
 
 ### 5. Orders
 **Base Path:** `/api/v1/orders`
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/` | Protected | Place an order using cart items and deduct product stock. |
-| `GET` | `/` | Protected | Retrieve the authenticated user's order history. |
-| `GET` | `/:id` | Protected | Retrieve details of a specific order. |
-| `PATCH` | `/:id/status` | Admin | Update the status of an order. |
+| `POST` | `/` | Protected | Place an order atomically from cart items and decrement stock. |
+| `GET` | `/my-orders` | Protected | Retrieve the authenticated user's order history. |
+| `GET` | `/` | Admin | Retrieve all orders across all users. |
+| `PATCH` | `/:id/status` | Admin | Update the fulfillment status of an order. |
 
-**Supported Order Statuses:** `PENDING`, `SHIPPED`, `DELIVERED`, `CANCELLED`
+**Supported Order Statuses:** `PENDING`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`
 
 ---
 
@@ -178,7 +166,7 @@ GET /api/v1/products?keyword=phone&category=electronics&minPrice=1000&maxPrice=5
 
 ### Step 1: Clone the Repository
 ```bash
-git clone https://github.com/Rohit270406/Rohit-Backend.git
+git clone [https://github.com/Rohit270406/Rohit-Backend.git](https://github.com/Rohit270406/Rohit-Backend.git)
 cd Rohit-Backend
 ```
 
@@ -201,9 +189,9 @@ CORS_ORIGIN=*
 ```
 
 > **Important:**
-> - Replace placeholder values with your actual MongoDB connection string and secure JWT secrets.
-> - Never commit your `.env` file or expose your credentials publicly.
-> - Configure `CORS_ORIGIN` according to your frontend application's origin in production.
+> - Replace placeholder values with your actual MongoDB Atlas connection string and cryptographically strong JWT secrets.
+> - Never commit `.env` to version control.
+> - In production, set `CORS_ORIGIN` to your exact frontend domain(s) (comma-separated if multiple) so browser cookies work across origins.
 
 ### Step 4: Start the Server
 ```bash
@@ -214,26 +202,13 @@ The server will start at `http://localhost:8000`.
 
 ---
 
-## 🔐 Access Control
-
-The API implements Role-Based Access Control (RBAC) to protect sensitive operations.
+## 🔐 Access Control Summary
 
 | Access Level | Permissions |
 | :--- | :--- |
-| **Public** | User registration, login, product listing, and product details. |
-| **Protected** | User profile, shopping cart, and order operations. |
-| **Admin** | Product management, bulk product creation, and order status management. |
-
-> *Note: Protected routes require valid authentication, while admin routes additionally require administrator privileges.*
-
----
-
-## 🌐 Live Deployment
-
-The backend is deployed on Render, with MongoDB Atlas as its database provider.
-
-- **Live API:** [https://ecommerce-backend27.onrender.com](https://ecommerce-backend27.onrender.com)
-- **Source Code:** [https://github.com/Rohit270406/Rohit-Backend](https://github.com/Rohit270406/Rohit-Backend)
+| **Public** | Health check, user registration/login, product listing, and product details. |
+| **Protected** | Logout, persistent shopping cart management, order placement, and personal order history (`/my-orders`). |
+| **Admin** | Product creation/updates/deletion, viewing all platform orders, and updating order statuses. |
 
 ---
 
@@ -241,7 +216,4 @@ The backend is deployed on Render, with MongoDB Atlas as its database provider.
 
 **Rohit Roy**
 - **GitHub:** [@Rohit270406](https://github.com/Rohit270406)
-
----
-
-⭐ If you find this project useful, consider giving the repository a star!
+-

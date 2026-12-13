@@ -166,7 +166,7 @@ GET /api/v1/products?search=phone&category=electronics&minPrice=1000&maxPrice=50
 
 ### Step 1: Clone the Repository
 ```bash
-git clone [https://github.com/Rohit270406/Rohit-Backend.git](https://github.com/Rohit270406/Rohit-Backend.git)
+git clone https://github.com/Rohit270406/Rohit-Backend.git
 cd Rohit-Backend
 ```
 

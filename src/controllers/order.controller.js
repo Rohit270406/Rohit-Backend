@@ -4,6 +4,9 @@ import { Cart } from "../models/cart.model.js";
 import { Product } from "../models/product.model.js";
 
 const placeOrder = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
     const { shippingAddress, paymentMethod = "COD" } = req.body;
 
@@ -12,16 +15,20 @@ const placeOrder = async (req, res) => {
       !shippingAddress?.city ||
       !shippingAddress?.pincode
     ) {
+      await session.abortTransaction();
+      session.endSession();
       return res.status(400).json({
         error: "Complete shippingAddress (fullAddress, city, pincode) is required",
       });
     }
 
-    const cart = await Cart.findOne({ user: req.user._id }).populate(
-      "items.product"
-    );
+    const cart = await Cart.findOne({ user: req.user._id })
+      .populate("items.product")
+      .session(session);
 
     if (!cart || cart.items.length === 0) {
+      await session.abortTransaction();
+      session.endSession();
       return res.status(400).json({ error: "Cannot place order with an empty cart" });
     }
 
@@ -31,11 +38,23 @@ const placeOrder = async (req, res) => {
     for (const item of cart.items) {
       const product = item.product;
       if (!product) {
+        await session.abortTransaction();
+        session.endSession();
         return res.status(404).json({ error: "One of the products no longer exists" });
       }
-      if (product.stock < item.quantity) {
+
+
+      const updatedProduct = await Product.findOneAndUpdate(
+        { _id: product._id, stock: { $gte: item.quantity } },
+        { $inc: { stock: -item.quantity } },
+        { new: true, session }
+      );
+
+      if (!updatedProduct) {
+        await session.abortTransaction();
+        session.endSession();
         return res.status(400).json({
-          error: `Insufficient stock for ${product.name}. Available: ${product.stock}`,
+          error: `Insufficient stock for ${product.name}`,
         });
       }
 
@@ -48,28 +67,34 @@ const placeOrder = async (req, res) => {
       });
     }
 
-    const order = await Order.create({
-      user: req.user._id,
-      items: orderItems,
-      totalAmount,
-      shippingAddress,
-      paymentMethod,
-    });
-
-    for (const item of orderItems) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stock: -item.quantity },
-      });
-    }
+    const [order] = await Order.create(
+      [
+        {
+          user: req.user._id,
+          items: orderItems,
+          totalAmount,
+          shippingAddress,
+          paymentMethod,
+        },
+      ],
+      { session }
+    );
 
     cart.items = [];
-    await cart.save();
+    await cart.save({ session });
+
+    await session.commitTransaction();
+    session.endSession();
 
     return res.status(201).json({
       message: "Order placed successfully",
       order,
     });
   } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+    session.endSession();
     return res.status(500).json({ error: error.message });
   }
 };
